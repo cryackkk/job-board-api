@@ -5,13 +5,24 @@ from pydantic import BaseModel
 
 app = FastAPI()
 
+
+class VacancyCreate(BaseModel):
+    title: str
+    salary: str
+    company: str
+
+
+class Vacancy(VacancyCreate):
+    id: int
+
+
 def get_connection():
     conn = sqlite3.connect("jobs.db")
     conn.row_factory = sqlite3.Row
     return conn
 
 
-@app.get("/vacancies")
+@app.get("/vacancies", response_model=list[Vacancy])
 def get_vacancies():
     conn = get_connection()
     rows = conn.execute("SELECT * FROM vacancies").fetchall()
@@ -19,7 +30,7 @@ def get_vacancies():
     return [dict(row) for row in rows]
 
 
-@app.get("/vacancies/{vacancy_id}")
+@app.get("/vacancies/{vacancy_id}", response_model=Vacancy)
 def get_vacancy(vacancy_id: int):
     conn =  get_connection()
     row = conn.execute("SELECT * FROM vacancies WHERE id = ?", (vacancy_id,)).fetchone()
@@ -29,13 +40,7 @@ def get_vacancy(vacancy_id: int):
     return dict(row)
 
 
-class VacancyCreate(BaseModel):
-    title: str
-    salary: str
-    company: str
-
-
-@app.post("/vacancies")
+@app.post("/vacancies", response_model=Vacancy)
 def create_vacancy(vacancy: VacancyCreate): 
     conn = get_connection()
     cursor = conn.execute(
@@ -62,10 +67,10 @@ def delete_vacancy(vacancy_id: int):
     conn.close()
     if deleted == 0:
         raise HTTPException(status_code=404, detail="Vacancy not found")
-    return{"message": "Vacancy deleted"}
+    return {"message": "Vacancy deleted"}
 
 
-@app.put("/vacancies/{vacancy_id}")
+@app.put("/vacancies/{vacancy_id}", response_model=Vacancy)
 def update_vacancy(vacancy_id: int, data: VacancyCreate):
     conn = get_connection()
     cursor = conn.execute(
